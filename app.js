@@ -3995,20 +3995,15 @@ confirmButton.textContent = "確認借用";
 
 let currentReturningId = null;
 let isReturning = false;
-let returnModalMode = "return";
-let originalReturnTime = 0;
+let returnDialogTime = 0;
 
-function openReturnModal(id,correction=false){
+function openReturnModal(id){
 
 if(isReturning) return;
 if(blockViewerAction()) return;
-if(correction && !isAdminRole()){
-alert("只有系統管理員可以修正歸還時間");
-return;
-}
 
 const record =
-records.find(r=>r.id===id && (correction ? Boolean(r.returnTime) : !r.returnTime));
+records.find(r=>r.id===id && !r.returnTime);
 
 if(!record){
 alert("找不到可歸還的借用資料");
@@ -4016,18 +4011,9 @@ return;
 }
 
 currentReturningId = id;
-returnModalMode = correction ? "correction" : "return";
-originalReturnTime = correction ? getRecordTime(record.returnTime) : Date.now();
-document.getElementById("returnConfirmTitle").textContent =
-correction ? "修正歸還時間" : "確認歸還印鑑";
-document.getElementById("returnConfirmDescription").textContent =
-correction ? "請輸入正確時間，系統會記錄修改前後的歸還時間。" : "請確認實際歸還時間與以下借用資料。";
-document.getElementById("confirmReturnButton").textContent =
-correction ? "儲存變更" : "確認歸還";
-document.getElementById("confirmReturnButton").classList.toggle("btn-primary",correction);
-document.getElementById("confirmReturnButton").classList.toggle("btn-green",!correction);
+returnDialogTime = Date.now();
 const timeInput = document.getElementById("actualReturnTime");
-timeInput.value = formatDateTimeLocal(new Date(originalReturnTime));
+timeInput.value = formatDateTimeLocal(new Date(returnDialogTime));
 timeInput.defaultValue = timeInput.value;
 timeInput.min = formatDateTimeLocal(record.borrowTime);
 timeInput.max = formatDateTimeLocal(new Date());
@@ -4057,8 +4043,7 @@ function closeReturnModal(){
 if(isReturning) return;
 
 currentReturningId = null;
-returnModalMode = "return";
-originalReturnTime = 0;
+returnDialogTime = 0;
 
 document.getElementById("returnConfirmOverlay").style.display =
 "none";
@@ -4068,27 +4053,16 @@ document.getElementById("returnConfirmOverlay").style.display =
 async function confirmReturnSeal(){
     if(blockViewerAction() || isReturning || !currentReturningId) return;
 
-    const correction = returnModalMode === "correction";
-    if(correction && !isAdminRole()){
-        alert("只有系統管理員可以修正歸還時間");
-        return;
-    }
-
     const timeInput = document.getElementById("actualReturnTime");
     const timeChanged = timeInput.value !== timeInput.defaultValue;
-    if(correction && !timeChanged){
-        closeReturnModal();
-        return;
-    }
 
-    const returnTime = timeChanged ? parseDateTimeLocal(timeInput.value) : Timestamp.fromDate(new Date(originalReturnTime));
+    const returnTime = timeChanged ? parseDateTimeLocal(timeInput.value) : Timestamp.fromDate(new Date(returnDialogTime));
     if(!returnTime || (timeChanged && formatDateTimeLocal(returnTime) !== timeInput.value) || getRecordTime(returnTime) > Date.now()){
         alert("請輸入有效的實際歸還時間，時間不可晚於現在");
         return;
     }
 
     const returningId = currentReturningId;
-    const expectedReturnTime = originalReturnTime;
     const operatorEmail = normalizeEmail(currentUserEmail);
     const recordRef = doc(db,"sealRecords",returningId);
     const auditRef = doc(collection(db,"auditLogs"));
@@ -4105,15 +4079,11 @@ async function confirmReturnSeal(){
         await runTransaction(db,async transaction=>{
             const snapshot = await transaction.get(recordRef);
             const record = snapshot.data();
-            if(!operatorEmail || normalizeEmail(currentUserEmail) !== operatorEmail || isViewerRole() || (correction && !isAdminRole())){
+            if(!operatorEmail || normalizeEmail(currentUserEmail) !== operatorEmail || isViewerRole()){
                 throw new Error("登入身分或權限已變更，請重新開啟視窗");
             }
             if(!record) throw new Error("此筆借用紀錄已移除，請重新整理");
-            if(correction){
-                if(!record.returnTime || getRecordTime(record.returnTime) !== expectedReturnTime){
-                    throw new Error("歸還時間已由其他人修改，請重新開啟紀錄後再修正");
-                }
-            }else if(record.returnTime){
+            if(record.returnTime){
                 throw new Error("此筆借用已完成歸還，請重新整理");
             }
 
@@ -4125,12 +4095,12 @@ async function confirmReturnSeal(){
             const before = {
                 ...record,
                 borrowTime:formatDate(record.borrowTime),
-                returnTime:record.returnTime ? formatDate(record.returnTime) : null,
-                status:record.returnTime ? "已歸還" : "借出中"
+                returnTime:null,
+                status:"借出中"
             };
             transaction.update(recordRef,{returnTime});
             transaction.set(auditRef,buildAuditLog({
-                action:correction ? "update" : "return",
+                action:"return",
                 category:"sealRecord",
                 targetId:returningId,
                 targetLabel:`${record.seal} / ${record.borrower}`,
@@ -4142,9 +4112,8 @@ async function confirmReturnSeal(){
         committed = true;
         document.getElementById("returnConfirmOverlay").style.display = "none";
         currentReturningId = null;
-        returnModalMode = "return";
-        originalReturnTime = 0;
-        alert(correction ? "歸還時間已修正" : "已歸還");
+        returnDialogTime = 0;
+        alert("已歸還");
         await loadRecords();
         if(historyLoaded) await loadHistoryRecords(true);
     }catch(error){
@@ -4165,7 +4134,7 @@ async function confirmReturnSeal(){
         confirmButton.disabled = false;
         cancelButton.disabled = false;
         timeInput.disabled = false;
-        confirmButton.textContent = correction ? "儲存變更" : "確認歸還";
+        confirmButton.textContent = "確認歸還";
     }
 }
 
@@ -4907,11 +4876,7 @@ ${currentRole === "viewer"
 
 : r.returnTime
 
-? isAdminRole() ? `
-<div class="operation-cell record-text-actions">
-<button type="button" class="btn btn-gray btn-sm" onclick="openReturnModal('${r.id}',true)">修正歸還時間</button>
-</div>
-` : `
+? `
 <span style="
 color:#94a3b8;
 font-weight:600;
