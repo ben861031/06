@@ -3,10 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>印鑑借用管理系統 v15.27</title>
+<title>印鑑借用管理系統 v15.29</title>
 
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./styles.css?v=20261208-v1527-history-search-label">
+<link rel="stylesheet" href="./styles.css?v=20261208-v1529-home-brand">
 
 <script defer src="https://unpkg.com/lucide@latest"></script>
 
@@ -65,12 +65,12 @@ transition:.15s;
 <header class="top-navbar">
 
     <div class="brand-area">
-        <div class="brand-title">
+        <button type="button" id="homeBrand" class="brand-title brand-home-button" aria-label="印鑑借用管理系統，返回主畫面" title="返回主畫面">
             <span class="brand-icon-wrap brand-logo-wrap">
-                <img src="./assets/logo-s.png" class="brand-logo" alt="系統識別">
+                <img src="./assets/logo-s.png" class="brand-logo" alt="">
             </span>
             <span>印鑑借用管理系統</span>
-        </div>
+        </button>
     </div>
 
     <nav class="top-menu" aria-label="主要功能列">
@@ -478,6 +478,8 @@ class="detail-title-icon">
         <input
         type="text"
         id="searchInput"
+        name="sealHistoryQuery"
+        autocomplete="off"
         class="search-main"
         placeholder="借用人、計畫編號、用途等">
         <span class="history-search-label">搜尋借用紀錄</span>
@@ -1359,7 +1361,7 @@ onclick="confirmReturnSeal()">
 </section>
 </div>
 
-    <script defer src="./app.js?v=20261201-v1526-return-flow"></script>
+    <script defer src="./app.js?v=20261208-v1529-home-brand"></script>
 
 </body>
 </html>

@@ -1792,6 +1792,12 @@ lucide.createIcons();
 }
 
 window.showPage = showPage;
+document.getElementById("homeBrand")?.addEventListener("click",()=>{
+    const menu = document.querySelector('.menu-item[data-tooltip="借用登記"]');
+    if(!menu) return;
+    showPage("borrowPage",menu);
+    window.scrollTo(0,0);
+});
 window.openBaseDataPage = openBaseDataPage;
 window.showBaseDataSection = showBaseDataSection;
 window.loadAuditLogs = loadAuditLogs;
