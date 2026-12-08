@@ -5686,6 +5686,9 @@ function initSealCalendar() {
             right: 'dayGridMonth,timeGridWeek,listMonth'
         },
         displayEventTime: true,
+        views: {
+            dayGridMonth: {displayEventTime:false}
+        },
         eventTimeFormat:{hour:'2-digit',minute:'2-digit',hour12:false},
         titleFormat:{year:'numeric',month:'long'},
         dayHeaderContent:function(arg){

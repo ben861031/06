@@ -4339,6 +4339,8 @@ body.modal-open{
 }
 .seal-calendar.fc{
     color:#333333;
+    --fc-today-bg-color:transparent;
+    --seal-calendar-today:#155b91;
 }
 .seal-calendar .fc-theme-standard td,
 .seal-calendar .fc-theme-standard th,
@@ -4412,7 +4414,13 @@ body.modal-open{
     font-weight:800;
 }
 .seal-calendar .fc-daygrid-day-number{
+    display:inline-grid;
+    place-items:center;
+    box-sizing:border-box;
+    width:26px;
+    height:26px;
     margin:5px 6px 0 0;
+    padding:0;
     color:#333333;
     font-size:13px;
     font-weight:700;
@@ -4420,17 +4428,18 @@ body.modal-open{
 .seal-calendar .fc-day-other .fc-daygrid-day-number{
     color:#bdbdbd;
 }
-.seal-calendar .fc-daygrid-day.fc-day-today{
-    background:#edf6ff !important;
-}
 .seal-calendar .fc-day-today .fc-daygrid-day-number{
-    width:auto;
-    height:auto;
-    margin:5px 6px 0 0;
-    border-radius:0;
-    background:transparent;
-    color:#155b91;
+    border-radius:50%;
+    background:var(--seal-calendar-today);
+    color:#fff;
     font-weight:900;
+}
+.seal-calendar .fc-timegrid .fc-col-header-cell.fc-day-today .fc-col-header-cell-cushion{
+    margin:7px 0;
+    padding:4px 8px;
+    border-radius:999px;
+    background:var(--seal-calendar-today);
+    color:#fff;
 }
 .seal-calendar .fc-daygrid-day-frame{
     min-height:92px;
@@ -4510,6 +4519,10 @@ body.modal-open{
 .seal-calendar .fc-list-day-cushion{
     padding:11px 16px;
     background:#f3f7fa;
+}
+.seal-calendar .fc-list-day.fc-day-today .fc-list-day-side-text{
+    color:var(--seal-calendar-today);
+    font-weight:800;
 }
 .seal-calendar .fc-list-event:hover td{
     background:#f8fbfd;
