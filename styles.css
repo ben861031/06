@@ -4699,6 +4699,46 @@ body.modal-open{
     border-radius:14px;
     box-shadow:none;
 }
+.history-search-field .search-main:focus{
+    box-shadow:0 0 0 3px rgba(37,99,235,.10);
+}
+.history-search-field .search-main::placeholder{
+    color:#536b86;
+    opacity:0;
+}
+.history-search-field .search-main:focus::placeholder{
+    opacity:1;
+    transition:opacity .12s ease .10s;
+}
+.history-search-label{
+    position:absolute;
+    inset-inline-start:43px;
+    top:50%;
+    transform:translateY(-50%);
+    padding:0 5px;
+    color:#536b86;
+    font-size:15px;
+    line-height:1.3;
+    font-weight:600;
+    pointer-events:none;
+    transition:top .17s ease,font-size .17s ease,color .17s ease;
+}
+.history-search-field .search-main:focus + .history-search-label,
+.history-search-field .search-main:not(:placeholder-shown) + .history-search-label{
+    top:0;
+    background:#fff;
+    font-size:12px;
+}
+.history-search-field .search-main:focus + .history-search-label{
+    color:#194fb6;
+}
+@media(prefers-reduced-motion:reduce){
+    .history-search-label,
+    .history-search-field .search-main,
+    .history-search-field .search-main:focus::placeholder{
+        transition:none;
+    }
+}
 .history-search-actions{
     margin-left:auto;
     padding-left:0;
