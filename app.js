@@ -2000,126 +2000,91 @@ class="detail-title-icon">
 
 lucide.createIcons();
 
-document.getElementById("pendingOverlay").style.display =
-"flex";
+showPendingModal();
 
 }
 
+const pendingDialog = document.getElementById("pendingOverlay");
+pendingDialog.addEventListener("cancel", event=>{
+    if(document.getElementById("pendingSaveButton").disabled) event.preventDefault();
+});
+
+function showPendingModal(){
+    pendingDialog.showModal();
+    pendingDialog.querySelector(".pending-modal-body").scrollTop = 0;
+}
+
 function closePendingModal(){
-
-document.getElementById("pendingOverlay").style.display =
-"none";
-
+    if(!document.getElementById("pendingSaveButton").disabled) pendingDialog.close();
 }
 
 window.openPendingModal = openPendingModal;
 window.closePendingModal = closePendingModal;
 
 async function savePendingRecord(){
+    const saveButton = document.getElementById("pendingSaveButton");
+    if(blockViewerAction() || saveButton.disabled) return;
 
-if(blockViewerAction()) return;
+    const borrower = document.getElementById("pendingBorrower").value.trim();
+    const department = document.getElementById("pendingDepartment").value;
+    const projectNo = document.getElementById("pendingProjectNo").value.trim();
+    const formNo = document.getElementById("pendingFormNo").value.trim();
+    const purpose = document.getElementById("pendingPurpose").value.trim();
+    const expectedBorrowTime = parseDateTimeLocal(document.getElementById("pendingExpectedBorrowTime").value);
+    const expectedReturnTime = parseDateTimeLocal(document.getElementById("pendingExpectedReturnTime").value);
 
-const borrower =
-document.getElementById("pendingBorrower")
-.value.trim();
+    if(!borrower || !department || !projectNo || !purpose){
+        alert("請填寫承辦人、部門、計畫編號及用途。");
+        return;
+    }
+    if(expectedBorrowTime && expectedReturnTime && expectedReturnTime.toMillis() < expectedBorrowTime.toMillis()){
+        alert("預計歸還時間不可早於預計借用時間。");
+        return;
+    }
 
-const department =
-document.getElementById("pendingDepartment")
-.value;
+    const id = editingPendingId;
+    const before = id ? pendingRecords.find(item=>item.id===id) : null;
+    const fields = {borrower, department, projectNo, formNo, purpose};
+    let targetId = id;
+    saveButton.disabled = true;
+    try{
+        if(id){
+            await updateDoc(doc(db,"pendingRecords",id),{
+                ...fields,
+                expectedBorrowTime:expectedBorrowTime ?? deleteField(),
+                expectedReturnTime:expectedReturnTime ?? deleteField()
+            });
+        }else{
+            const data = {...fields,status:"待借用",createTime:new Date()};
+            if(expectedBorrowTime) data.expectedBorrowTime = expectedBorrowTime;
+            if(expectedReturnTime) data.expectedReturnTime = expectedReturnTime;
+            const ref = await addDoc(collection(db,"pendingRecords"),data);
+            targetId = ref.id;
+        }
+    }catch(error){
+        console.error("待借用案件儲存失敗",error);
+        alert("無法儲存待借用案件，請稍後再試。");
+        return;
+    }finally{
+        saveButton.disabled = false;
+    }
 
-const projectNo =
-document.getElementById("pendingProjectNo")
-.value.trim();
-
-const formNo =
-document.getElementById("pendingFormNo")
-.value.trim();
-
-const purpose =
-document.getElementById("pendingPurpose")
-.value.trim();
-
-const wasEditing = Boolean(editingPendingId);
-
-if(
-!borrower ||
-!department ||
-!projectNo ||
-!formNo ||
-!purpose
-){
-
-alert("請完整填寫資料");
-return;
-
-}
-
-if(editingPendingId){
-
-const before =
-pendingRecords.find(
-item=>item.id===editingPendingId
-);
-
-const expectedBorrowTime = parseDateTimeLocal(document.getElementById("pendingExpectedBorrowTime")?.value);
-const expectedReturnTime = parseDateTimeLocal(document.getElementById("pendingExpectedReturnTime")?.value);
-const updateData = { borrower, department, projectNo, formNo, purpose };
-if(expectedBorrowTime) updateData.expectedBorrowTime = expectedBorrowTime; else updateData.expectedBorrowTime = deleteField();
-if(expectedReturnTime) updateData.expectedReturnTime = expectedReturnTime; else updateData.expectedReturnTime = deleteField();
-await updateDoc(doc(db,"pendingRecords",editingPendingId), updateData);
-
-await writeAuditLog({
-action:"update",
-category:"pendingRecord",
-targetId:editingPendingId,
-targetLabel:formNo || borrower,
-before,
-after:{
-borrower,
-department,
-projectNo,
-formNo,
-purpose,
-expectedBorrowTime:expectedBorrowTime || null,
-expectedReturnTime:expectedReturnTime || null,
-status:before?.status || "待借用"
-}
-});
-
-}else{
-
-const createData = { borrower, department, projectNo, formNo, purpose, status:"待借用", createTime:new Date() };
-const expectedBorrowTime = parseDateTimeLocal(document.getElementById("pendingExpectedBorrowTime")?.value);
-const expectedReturnTime = parseDateTimeLocal(document.getElementById("pendingExpectedReturnTime")?.value);
-if(expectedBorrowTime) createData.expectedBorrowTime = expectedBorrowTime;
-if(expectedReturnTime) createData.expectedReturnTime = expectedReturnTime;
-const newPendingRef = await addDoc(collection(db,"pendingRecords"), createData);
-
-await writeAuditLog({
-action:"create",
-category:"pendingRecord",
-targetId:newPendingRef.id,
-targetLabel:formNo || borrower,
-after:{
-borrower,
-department,
-projectNo,
-formNo,
-purpose,
-expectedBorrowTime:expectedBorrowTime || null,
-expectedReturnTime:expectedReturnTime || null,
-status:"待借用"
-}
-});
-
-}
-
-closePendingModal();
-
-await loadPendingRecords();
-
-alert("新增成功");
-
+    closePendingModal();
+    await writeAuditLog({
+        action:id ? "update" : "create",
+        category:"pendingRecord",
+        targetId,
+        targetLabel:formNo || borrower,
+        before,
+        after:{...fields,expectedBorrowTime,expectedReturnTime,status:before?.status || "待借用"}
+    });
+    try{
+        await loadPendingRecords();
+        alert(id ? "已儲存變更" : "已新增待借用案件");
+    }catch(error){
+        console.error("待借用清單重新載入失敗",error);
+        alert("案件已儲存，請重新整理以更新清單。");
+    }
 }
 
 window.savePendingRecord =
@@ -2389,8 +2354,7 @@ class="detail-title-icon">
 
 lucide.createIcons();
 
-document.getElementById("pendingOverlay").style.display =
-"flex";
+showPendingModal();
 
 }
 
@@ -2698,7 +2662,7 @@ if(pendingRecords.length===0){
 
 table.innerHTML=`
 <tr>
-<td class="table-empty-cell" colspan="${currentRole === "viewer" ? 6 : 7}">
+<td class="table-empty-cell" colspan="${currentRole === "viewer" ? 7 : 8}">
 目前無待借用案件
 </td>
 </tr>
@@ -2723,7 +2687,7 @@ if(visiblePendingRecords.length===0){
 
 table.innerHTML=`
 <tr>
-<td class="table-empty-cell" colspan="${currentRole === "viewer" ? 6 : 7}">
+<td class="table-empty-cell" colspan="${currentRole === "viewer" ? 7 : 8}">
 目前無待借用案件
 </td>
 </tr>
@@ -2736,13 +2700,22 @@ return;
 visiblePendingRecords
 .forEach(item=>{
 
+const formNo = String(item.formNo ?? "").trim();
+const borrowTime = formatDateTimeLocal(item.expectedBorrowTime).replace("T"," ").replaceAll("-","/");
+const returnTime = formatDateTimeLocal(item.expectedReturnTime).replace("T"," ").replaceAll("-","/");
+const schedule = borrowTime || returnTime ? `<div class="pending-schedule">
+<span>借用 ${borrowTime || "未設定"}</span>
+<span>歸還 ${returnTime || "未設定"}</span>
+</div>` : "—";
+
 table.innerHTML += `
 <tr>
-<td>${item.borrower}</td>
-<td>${item.department}</td>
-<td>${item.projectNo}</td>
-<td>${item.formNo}</td>
-<td>${item.purpose}</td>
+<td>${escapeHtml(item.borrower)}</td>
+<td>${escapeHtml(item.department)}</td>
+<td>${escapeHtml(item.projectNo)}</td>
+<td>${formNo ? escapeHtml(formNo) : '<span class="pending-form-missing">待補編號</span>'}</td>
+<td>${schedule}</td>
+<td>${escapeHtml(item.purpose)}</td>
 <td>
 
 ${item.status==="已轉正式借用"
@@ -3556,7 +3529,6 @@ concurrentBorrowMode = false;
 if(currentPendingIndex){
 selectedBorrowRecordId = null;
 borrowPanelMode = "new";
-populateBorrowForm(pendingTransferDraft || {});
 document.getElementById("seal").value = sealName;
 }else if(activeRecords.length){
 selectedBorrowRecordId = activeRecords[0].id;
@@ -3669,7 +3641,9 @@ title.textContent = currentPendingIndex
 ? "新增同印鑑借用"
 : "借用資料";
 description.textContent = currentPendingIndex
-? "資料已帶入，請從左側手動選擇一組可借用印鑑"
+? pendingTransferDraft?.formNo
+    ? "資料已帶入，請選擇一組可借用印鑑。"
+    : "請選擇可借用印鑑，並填寫表單編號後確認借用。"
 : concurrentBorrowMode
 ? `正在為「${selectedBorrowSeal}」新增另一筆借用資料`
 : selectedBorrowSeal
@@ -3951,6 +3925,7 @@ db,
 pendingItem.id
 ),
 {
+formNo:data.formNo,
 status:"已借出"
 }
 );
@@ -3959,10 +3934,11 @@ await writeAuditLog({
 action:"update",
 category:"pendingRecord",
 targetId:pendingItem.id,
-targetLabel:pendingItem.formNo || pendingItem.borrower,
+targetLabel:data.formNo,
 before:pendingItem,
 after:{
 ...pendingItem,
+formNo:data.formNo,
 status:"已借出"
 }
 });
@@ -5639,17 +5615,14 @@ function tidyCalendarListDays(calendarElement){
     });
 }
 
-window.showCalendarPage = async function(element) {
-    if(typeof showPage === 'function') {
-        showPage('calendarPage', element);
-    } else {
-        // Fallback manually toggling classes if showPage is not globally accessible here
-        document.querySelectorAll('.main > div').forEach(el => el.classList.add('hidden'));
-        document.getElementById('calendarPage').classList.remove('hidden');
-        document.querySelectorAll('.menu-item').forEach(el => el.classList.remove('active'));
-        if(element) element.classList.add('active');
+window.showCalendarPage = async function(element,view="calendar") {
+    if(isViewerRole()) return;
+    showPage('calendarPage',element);
+    setCalendarView(view);
+    if(view === "capacity"){
+        await refreshCapacitySchedule();
+        return;
     }
-
     if (!historyLoaded) {
         await loadHistoryRecords(true);
     }
@@ -5665,6 +5638,8 @@ window.showCalendarPage = async function(element) {
     }
     if (!sealCalendar) {
         initSealCalendar();
+    }else if(!document.getElementById("standardCalendarPanel").classList.contains("hidden")){
+        sealCalendar.updateSize?.();
     }
     loadCalendarEvents();
 };
@@ -5798,7 +5773,7 @@ function loadCalendarEvents() {
                     borrower: p.borrower,
                     department:p.department || '-',
                     projectNo:p.projectNo || '-',
-                    formNo:p.formNo || '-',
+                    formNo:p.formNo || '待補編號',
                     purpose:p.purpose || '-',
                     borrowTime:p.expectedBorrowTime ? `${formatDate(p.expectedBorrowTime)}（預計）` : '未設定',
                     expectedReturnTime:p.expectedReturnTime ? formatDate(p.expectedReturnTime) : '未設定',
@@ -5811,6 +5786,11 @@ function loadCalendarEvents() {
     sealCalendarEvents = events;
     updateSealCalendarCounts();
     applySealCalendarFilter();
+    if(capacityModule && !capacityLoading && !capacityLoadError &&
+        !document.getElementById("capacityCalendarPanel").classList.contains("hidden")){
+        renderCapacitySchedule();
+        updateCapacityHistoryStatus();
+    }
 }
 
 function updateSealCalendarCounts(){
@@ -5837,6 +5817,227 @@ function applySealCalendarFilter(){
     sealCalendar.getEventSources().forEach(source => source.remove());
     sealCalendar.addEventSource(visibleEvents);
 }
+
+let capacityModule;
+let capacityWeekStart;
+let capacityWeek;
+let capacitySelectedDay = 0;
+let capacityLoading = false;
+let capacityLoadError = false;
+const capacityPanel = document.getElementById("capacityCalendarPanel");
+const capacityContent = document.getElementById("capacityContent");
+const capacityStatus = document.getElementById("capacityLoadStatus");
+const calendarMenu = document.querySelector('[data-tooltip="印鑑行事曆"]');
+const capacityDateLabel = new Intl.DateTimeFormat("zh-TW",{month:"numeric",day:"numeric",weekday:"short"});
+const capacityTimeLabel = new Intl.DateTimeFormat("zh-TW",{hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+
+function setCalendarView(view){
+    const capacity = view === "capacity";
+    capacityPanel.classList.toggle("hidden",!capacity);
+    document.getElementById("standardCalendarPanel").classList.toggle("hidden",capacity);
+    document.getElementById("calendarStandardView").setAttribute("aria-pressed",String(!capacity));
+    document.getElementById("calendarCapacityView").setAttribute("aria-pressed",String(capacity));
+}
+
+async function refreshCapacitySchedule(){
+    if(capacityLoading || isViewerRole()) return;
+    capacityLoading = true;
+    capacityLoadError = false;
+    capacityStatus.hidden = false;
+    capacityStatus.textContent = "正在讀取排程…";
+    capacityContent.innerHTML = "";
+    document.getElementById("capacityRefresh").disabled = true;
+    try{
+        capacityModule ??= await import("./seal-capacity.mjs?v=v1533");
+        if(!capacityWeekStart){
+            const now = new Date();
+            capacityWeekStart = capacityModule.startOfCapacityWeek(now);
+            capacitySelectedDay = now.getDay();
+        }
+        const results = await Promise.allSettled([loadSeals(),loadPendingRecords(),loadHistoryRecords(true)]);
+        const failed = results.find(result=>result.status === "rejected");
+        if(failed) throw failed.reason;
+        await loadRecords();
+        renderCapacitySchedule();
+        updateCapacityHistoryStatus();
+    }catch(error){
+        console.error("排程與容量載入失敗",error);
+        capacityLoadError = true;
+        capacityStatus.textContent = "讀取排程失敗，請點「重新整理」再試。";
+    }finally{
+        capacityLoading = false;
+        document.getElementById("capacityRefresh").disabled = false;
+    }
+}
+
+function updateCapacityHistoryStatus(){
+    capacityStatus.hidden = historyLoaded;
+    capacityStatus.textContent = historyLoaded ? "" : "歷史借用紀錄尚未完整載入，容量可能低估。";
+}
+
+function capacityBadge(day){
+    const count = day.peak.count;
+    const capacity = capacityWeek.capacity;
+    const state = count > capacity ? "over" : count > 0 && count === capacity ? "full" : "free";
+    const label = {over:"超量",full:"滿載",free:capacity ? "可安排" : "未啟用"}[state];
+    return `<span class="capacity-badge is-${state}">${count}／${capacity} ${label}</span>`;
+}
+
+function capacityCaseName(item){
+    return item.kind === "pending"
+        ? [item.record.projectNo,item.record.borrower].filter(Boolean).join(" · ") || "待借用案件"
+        : item.record.borrower || "借用案件";
+}
+
+function capacityTone(item){
+    if(item.kind === "pending") return "pending";
+    return item.record.returnTime ? "returned" : "loan";
+}
+
+function capacityCaseButton(item,classes,body,style=""){
+    const index = capacityWeek.visible.findIndex(entry=>entry.kind === item.kind && entry.record.id === item.record.id);
+    return `<button type="button" class="${classes} is-${capacityTone(item)}" data-capacity-case="${index}"${style}>${body}</button>`;
+}
+
+function capacityDayDetails(day){
+    if(!day.items.length) return '<p class="capacity-note">當日無排程</p>';
+    const peak = day.peak.at == null ? "" : `<p class="capacity-note">${capacityTimeLabel.format(day.peak.at)} 同時需求達 ${day.peak.count} 組。</p>`;
+    const rows = [...day.items].sort((a,b)=>a.dayStart-b.dayStart).map(item=>{
+        const time = `${capacityTimeLabel.format(item.dayStart)}–${item.dayEnd === +day.end ? "24:00" : capacityTimeLabel.format(item.dayEnd)}`;
+        const atPeak = item.resource && day.peak.at != null && item.start <= day.peak.at && item.end > day.peak.at;
+        const state = item.kind === "pending" ? "待借用 · 未指定印鑑" : item.record.seal || "未記載印鑑";
+        return capacityCaseButton(item,"capacity-case-row",`
+            <span><strong>${escapeHtml(capacityCaseName(item))}</strong><small>${escapeHtml(state)}${item.unknownEnd ? " · 尚未歸還" : ""}</small></span>
+            <span><strong>${time}</strong>${atPeak ? "<small>尖峰時段</small>" : ""}</span>`);
+    }).join("");
+    return peak+`<div class="capacity-case-list">${rows}</div>`;
+}
+
+function capacityTimelineRow(label,items){
+    const weekStart = +capacityWeek.days[0].start;
+    const weekEnd = +capacityWeek.days[6].end;
+    const lanes = [];
+    const bars = [...items].sort((a,b)=>a.start-b.start).map(item=>{
+        const start = Math.max(item.start,weekStart);
+        const end = Math.min(item.end,weekEnd);
+        let lane = lanes.findIndex(lastEnd=>lastEnd <= start);
+        if(lane === -1) lane = lanes.length;
+        lanes[lane] = end;
+        const left = capacityTimelinePosition(start);
+        const width = capacityTimelinePosition(end) - left;
+        const name = escapeHtml(capacityCaseName(item));
+        const title = `${escapeHtml(label)} · ${name}`;
+        return capacityCaseButton(item,"capacity-bar",`<span>${name}</span>`,
+            ` style="--bar-start:${left}%;--bar-width:${width}%;--bar-lane:${lane}" title="${title}" aria-label="${title}"`);
+    }).join("");
+    return `<div class="capacity-track"><div class="capacity-lane-label">${escapeHtml(label)}</div>
+        <div class="capacity-lane" style="--capacity-lanes:${Math.max(lanes.length,1)}">${bars}</div></div>`;
+}
+
+function capacityTimelinePosition(time){
+    const index = capacityWeek.days.findIndex(day=>time < +day.end);
+    if(index === -1) return 100;
+    const day = capacityWeek.days[index];
+    const fraction = (time - +day.start)/(+day.end - +day.start);
+    return (index+fraction)*100/7;
+}
+
+function updateCapacityDay(){
+    const day = capacityWeek.days[capacitySelectedDay];
+    capacityContent.querySelectorAll("[data-capacity-day]").forEach(button=>{
+        button.setAttribute("aria-pressed",String(Number(button.dataset.capacityDay) === capacitySelectedDay));
+    });
+    const target = capacityContent.querySelector(".capacity-day-detail");
+    target.innerHTML = `<h4>${capacityDateLabel.format(day.start)} 排程明細</h4>${capacityDayDetails(day)}`;
+}
+
+function renderCapacitySchedule(){
+    capacityWeek = capacityModule.buildCapacityWeek({
+        start:capacityWeekStart,now:new Date(),seals:sealList,
+        records,pending:pendingRecords,toDate:calendarValueToDate
+    });
+    const {days,visible,unscheduled,capacity,peak,overloadDays,pendingCount} = capacityWeek;
+    document.getElementById("capacityWeekLabel").textContent =
+        `${calendarDateKey(days[0].start).replaceAll("-","/")} – ${calendarDateKey(days[6].start).replaceAll("-","/")}`;
+    const loanItems = visible.filter(item=>item.kind === "loan");
+    const enabledNames = new Set(sealList.filter(seal=>seal.active !== false && seal.name).map(seal=>seal.name));
+    const occupiedNames = loanItems.map(item=>item.record.seal || "未記載印鑑");
+    const names = [...new Set([...enabledNames,...occupiedNames])];
+    const tracks = names.map(name=>capacityTimelineRow(
+        enabledNames.has(name) ? name : `${name}（不計容量）`,
+        loanItems.filter(item=>(item.record.seal || "未記載印鑑") === name)
+    )).join("")+capacityTimelineRow("未指定待借用",visible.filter(item=>item.kind === "pending"));
+    const weekdayButtons = days.map((day,index)=>`
+        <button type="button" data-capacity-day="${index}" aria-pressed="false">
+            <strong>${capacityDateLabel.format(day.start)}</strong>${capacityBadge(day)}
+        </button>`).join("");
+    const mobileDays = days.map(day=>`
+        <details class="capacity-mobile-day">
+            <summary><strong>${capacityDateLabel.format(day.start)}</strong>${capacityBadge(day)}</summary>
+            <div class="capacity-mobile-cases">${capacityDayDetails(day)}</div>
+        </details>`).join("");
+    const missingTimes = unscheduled.length ? `
+        <details class="capacity-unscheduled"><summary>待補預計時間 ${unscheduled.length} 筆</summary>
+        <ul>${unscheduled.map(record=>`<li>${escapeHtml(capacityCaseName({kind:"pending",record}))}${record.purpose ? " · "+escapeHtml(record.purpose) : ""}</li>`).join("")}</ul>
+        <button type="button" class="btn btn-gray" data-capacity-go-pending>前往待借用管理</button>
+        </details>` : "";
+    capacityContent.innerHTML = `
+        <dl class="capacity-stats">
+            <div><dt>可用印鑑</dt><dd>${capacity} 組</dd></div>
+            <div><dt>最高同時需求</dt><dd class="${peak > capacity ? "capacity-over-text" : ""}">${peak}／${capacity} 組</dd></div>
+            <div><dt>超量日期</dt><dd class="${overloadDays ? "capacity-over-text" : ""}">${overloadDays} 天</dd></div>
+            <div><dt>本週待借用</dt><dd>${pendingCount} 筆</dd></div>
+        </dl>
+        <div class="capacity-legend"><span class="is-loan">借出中</span><span class="is-returned">已歸還</span><span class="is-pending">未指定待借用</span></div>
+        <div class="capacity-desktop">
+            <div class="capacity-matrix">
+                <div class="capacity-track capacity-day-head"><div class="capacity-lane-label">每日需求峰值</div>
+                    <div class="capacity-weekdays">${weekdayButtons}</div>
+                </div>
+                ${tracks}
+            </div>
+            <section class="capacity-day-detail" aria-live="polite"></section>
+        </div>
+        <div class="capacity-mobile">${mobileDays}</div>
+        <p class="capacity-note">以同時段需求計算。同一組已借出的印鑑只算一組。逾期未還或未設定歸還時間的印鑑，按持續占用估算。</p>
+        ${missingTimes}`;
+    updateCapacityDay();
+}
+
+document.getElementById("calendarStandardView").addEventListener("click",()=>showCalendarPage(calendarMenu));
+document.getElementById("calendarCapacityView").addEventListener("click",()=>showCalendarPage(calendarMenu,"capacity"));
+document.getElementById("pendingCapacityLink").addEventListener("click",()=>showCalendarPage(calendarMenu,"capacity"));
+document.getElementById("capacityRefresh").addEventListener("click",refreshCapacitySchedule);
+capacityPanel.addEventListener("click",event=>{
+    const button = event.target.closest("button");
+    if(!button) return;
+    if(button.dataset.capacityWeek != null && capacityModule && !capacityLoading && !capacityLoadError){
+        const step = Number(button.dataset.capacityWeek);
+        const now = new Date();
+        capacityWeekStart = step ? capacityModule.addCapacityDays(capacityWeekStart,step*7) : capacityModule.startOfCapacityWeek(now);
+        capacitySelectedDay = step ? 0 : now.getDay();
+        renderCapacitySchedule();
+    }else if(button.dataset.capacityDay != null){
+        capacitySelectedDay = Number(button.dataset.capacityDay);
+        updateCapacityDay();
+    }else if(button.dataset.capacityCase != null){
+        const item = capacityWeek.visible[Number(button.dataset.capacityCase)];
+        if(!item) return;
+        const pending = item.kind === "pending";
+        const record = item.record;
+        const statusKey = pending ? "pending" : getCalendarRecordStatus(record);
+        openCalendarDetail({extendedProps:{
+            statusKey,status:SEAL_CALENDAR_STATUS[statusKey].label,
+            seal:pending ? "未指定印鑑" : record.seal,borrower:record.borrower,department:record.department,
+            projectNo:record.projectNo,formNo:record.formNo || (pending ? "待補編號" : "-"),purpose:record.purpose,
+            borrowTime:formatDate(pending ? record.expectedBorrowTime : record.borrowTime || record.createdAt),
+            expectedReturnTime:formatDate(record.expectedReturnTime),
+            returnTime:pending ? "尚未借出" : record.returnTime ? formatDate(record.returnTime) : "尚未歸還"
+        }});
+    }else if(button.hasAttribute("data-capacity-go-pending")){
+        showPage("pendingPage",document.querySelector('[data-tooltip="待借用管理"]'));
+    }
+});
 
 window.filterSealCalendar = function(status,button){
     if(status !== 'all' && !Object.prototype.hasOwnProperty.call(SEAL_CALENDAR_STATUS,status)) return;

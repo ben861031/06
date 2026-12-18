@@ -3,10 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>印鑑借用管理系統 v15.31</title>
+<title>印鑑借用管理系統 v15.33</title>
 
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./styles.css?v=20261208-v1530-calendar-today">
+<link rel="stylesheet" href="./styles.css?v=v1533-capacity">
 
 <script defer src="https://unpkg.com/lucide@latest"></script>
 
@@ -311,11 +311,13 @@ disabled>
  </h2>
 
 <p class="page-description">
-提前建檔，待實際借用時再轉正式借用
+可預先登錄借用需求，並在實際借出前補齊表單編號
 </p>
 
 </div>
 
+<div class="pending-heading-actions">
+<button type="button" class="btn btn-gray page-heading-action" id="pendingCapacityLink">查看排程</button>
 <button
 id="addPendingButton"
 class="btn btn-primary page-heading-action"
@@ -326,6 +328,7 @@ onclick="openPendingModal()">
 <span>新增待借用</span>
 
 </button>
+</div>
 
 </div>
 
@@ -341,6 +344,7 @@ onclick="openPendingModal()">
 <th>部門</th>
 <th>計畫編號</th>
 <th>表單編號</th>
+<th>預計借還時間</th>
 <th>用途</th>
 <th>狀態</th>
 <th class="pending-action-column">操作</th>
@@ -350,7 +354,7 @@ onclick="openPendingModal()">
 <tbody id="pendingTable">
 
 <tr>
-<td class="table-empty-cell" colspan="7">
+<td class="table-empty-cell" colspan="8">
 目前無待借用案件
 </td>
 </tr>
@@ -376,6 +380,13 @@ onclick="openPendingModal()">
 </h2>
 <p class="page-description">查看各印鑑之借用排程與預計歸還時間</p>
 </div>
+</div>
+<div class="section-divider"></div>
+<div class="calendar-view-actions" role="group" aria-label="印鑑行事曆檢視">
+<button type="button" class="btn btn-gray" id="calendarStandardView" aria-pressed="true">行事曆</button>
+<button type="button" class="btn btn-gray" id="calendarCapacityView" aria-pressed="false">排程與容量</button>
+</div>
+<div id="standardCalendarPanel">
 <div class="calendar-status-filters" aria-label="行事曆狀態篩選">
 <button type="button" class="calendar-status-filter is-active" data-calendar-filter="all" onclick="filterSealCalendar('all',this)">全部 <span id="calendarCountAll">0</span></button>
 <button type="button" class="calendar-status-filter status-pending" data-calendar-filter="pending" onclick="filterSealCalendar('pending',this)"><i aria-hidden="true"></i>待借出 <span id="calendarCountPending">0</span></button>
@@ -384,9 +395,24 @@ onclick="openPendingModal()">
 <button type="button" class="calendar-status-filter status-overdue" data-calendar-filter="overdue" onclick="filterSealCalendar('overdue',this)"><i aria-hidden="true"></i>已逾期 <span id="calendarCountOverdue">0</span></button>
 <button type="button" class="calendar-status-filter status-returned" data-calendar-filter="returned" onclick="filterSealCalendar('returned',this)"><i aria-hidden="true"></i>已歸還 <span id="calendarCountReturned">0</span></button>
 </div>
-</div>
-<div class="section-divider"></div>
 <div id="sealCalendar" class="seal-calendar"></div>
+</div>
+<section id="capacityCalendarPanel" aria-label="排程與容量" class="hidden">
+<div class="capacity-toolbar">
+<div class="capacity-week-nav" aria-label="排程週次">
+<button type="button" class="btn btn-gray" data-capacity-week="-1">上一週</button>
+<button type="button" class="btn btn-gray" data-capacity-week="0">本週</button>
+<button type="button" class="btn btn-gray" data-capacity-week="1">下一週</button>
+</div>
+<h3 id="capacityWeekLabel" aria-live="polite"></h3>
+<div class="capacity-actions">
+<button type="button" class="btn btn-gray" id="capacityRefresh">重新整理</button>
+<button type="button" class="btn btn-primary" onclick="openPendingModal()">新增待借用</button>
+</div>
+</div>
+<p id="capacityLoadStatus" class="capacity-note" role="status" hidden></p>
+<div id="capacityContent"></div>
+</section>
 </div>
 </div>
 
@@ -1084,54 +1110,55 @@ onclick="saveEditRecord()">
 </div>
 </div></div>
 
-<div id="pendingOverlay" class="edit-modal-overlay">
-
-<div class="edit-modal">
+<dialog id="pendingOverlay" class="pending-dialog" aria-labelledby="pendingModalTitle">
 
 <div class="pending-modal-head">
 <div>
-<h2 class="detail-title">
+<h2 id="pendingModalTitle" class="detail-title">
 <i data-lucide="clock-3" class="detail-title-icon"></i>
 新增待借用案件
 </h2>
-<p class="modal-helper-text">先建立借用需求，正式借用時再選擇可用印鑑。</p>
+<p class="modal-helper-text">尚未收到表單也可以先登錄。</p>
 </div>
-<button type="button" class="management-modal-close pending-modal-close" onclick="closePendingModal()" aria-label="關閉"><i data-lucide="x"></i></button>
+<button type="button" class="management-modal-close pending-modal-close" onclick="closePendingModal()" aria-label="關閉" autofocus><i data-lucide="x"></i></button>
 </div>
 
+<div class="pending-modal-body">
 <div class="form-group">
-<label>承辦人</label>
+<label for="pendingBorrower">承辦人</label>
 <input id="pendingBorrower" placeholder="請輸入承辦人" autocomplete="off">
 </div>
 
 <div class="form-group">
-<label>部門</label>
+<label for="pendingDepartment">部門</label>
 <select id="pendingDepartment"></select>
 </div>
 
 <div class="form-group">
-<label>計畫編號</label>
+<label for="pendingProjectNo">計畫編號</label>
 <input id="pendingProjectNo" placeholder="請輸入計畫編號" autocomplete="off">
 </div>
 
 <div class="form-group">
-<label>表單編號</label>
-<input id="pendingFormNo" placeholder="請輸入表單編號" autocomplete="off">
+<label for="pendingFormNo">表單編號</label>
+<input id="pendingFormNo" placeholder="可先留空，收到表單後再補填" autocomplete="off">
 </div>
 
 <div class="form-group">
-<label>預計借用時間</label>
+<label for="pendingExpectedBorrowTime">預計借用時間</label>
 <input type="datetime-local" id="pendingExpectedBorrowTime">
 </div>
 
 <div class="form-group">
-<label>預計歸還時間</label>
+<label for="pendingExpectedReturnTime">預計歸還時間</label>
 <input type="datetime-local" id="pendingExpectedReturnTime">
 </div>
 
 <div class="form-group">
-<label>用途</label>
+<label for="pendingPurpose">用途</label>
 <textarea id="pendingPurpose" rows="4" placeholder="請簡述借用用途"></textarea>
+</div>
+
 </div>
 
 <div class="modal-footer">
@@ -1155,9 +1182,7 @@ onclick="savePendingRecord()">
 
 </div>
 
-</div>
-
-</div>
+</dialog>
 
 <div id="borrowConfirmOverlay" class="edit-modal-overlay">
 
@@ -1361,7 +1386,7 @@ onclick="confirmReturnSeal()">
 </section>
 </div>
 
-    <script defer src="./app.js?v=20261208-v1531-month-event-time"></script>
+    <script defer src="./app.js?v=v1533-capacity"></script>
 
 </body>
 </html>
