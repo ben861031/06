@@ -3,10 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>印鑑借用管理系統 v15.38</title>
+<title>印鑑借用管理系統 v15.39</title>
 
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./styles.css?v=v1538-mobile-layout">
+<link rel="stylesheet" href="./styles.css?v=v1539-controls">
 
 <script defer src="https://unpkg.com/lucide@latest"></script>
 
@@ -221,6 +221,7 @@ transition:.15s;
 <h2><i data-lucide="user-round"></i><span id="borrowPanelTitle">借用資料</span></h2>
 <p id="borrowPanelDescription">請先從左側選擇一組可借用印鑑</p>
 </div>
+<button type="button" id="currentBorrowDetailsButton" class="btn btn-gray borrow-details-trigger hidden" aria-haspopup="dialog">借用詳情</button>
 </div>
 
 <div id="borrowedMeta" class="borrowed-meta hidden"></div>
@@ -274,7 +275,6 @@ id="editBorrowedButton"
 class="btn btn-gray hidden"
 type="button"
 onclick="startInlineBorrowEdit()">
-<i data-lucide="pencil"></i>
 編輯資料
 </button>
 
@@ -285,7 +285,7 @@ type="button"
 onclick="saveInlineBorrowEdit()">
 儲存變更
 </button>
-<button id="concurrentBorrowButton" class="btn btn-secondary borrow-main-action hidden" type="button" onclick="startConcurrentBorrow()"><i data-lucide="plus-circle"></i> 新增同印鑑借用</button>
+<button id="concurrentBorrowButton" class="btn btn-secondary borrow-main-action hidden" type="button" onclick="startConcurrentBorrow()">新增同印鑑借用</button>
 
 <button
 id="confirmBorrowMainButton"
@@ -336,8 +336,6 @@ disabled>
 id="addPendingButton"
 class="btn btn-primary page-heading-action"
 onclick="openPendingModal()">
-
-<i data-lucide="circle-plus"></i>
 
 <span>新增待借用</span>
 
@@ -567,8 +565,6 @@ class="detail-title-icon">
         class="filter-advanced-btn"
         onclick="toggleAdvancedFilter()">
 
-        <i class="history-filter-icon" data-lucide="sliders-horizontal" aria-hidden="true"></i>
-
         <span id="filterToggleText">
             進階篩選
         </span>
@@ -583,8 +579,6 @@ type="button"
 class="btn btn-gray"
 onclick="resetHistoryFilter()">
 
-<i data-lucide="rotate-ccw"></i>
-
 清除條件
 
 </button>
@@ -594,7 +588,7 @@ type="button"
 class="btn btn-green"
 onclick="exportExcel()">
 
-<i data-lucide="file-spreadsheet"></i>
+<i data-lucide="file-down" aria-hidden="true"></i>
 
 匯出 Excel
 
@@ -775,7 +769,7 @@ placeholder="搜尋操作者、Email、印鑑或案件資料"></div>
 type="button"
 class="btn btn-gray"
 onclick="resetAuditFilter()">
-<i data-lucide="rotate-ccw"></i><span>清除條件</span>
+<span>清除條件</span>
 </button>
 
 </div>
@@ -832,12 +826,12 @@ onclick="resetAuditFilter()">
 <h2 class="detail-title"><i data-lucide="database" class="detail-title-icon"></i>基礎設定</h2>
 <p class="page-description">集中管理印鑑與部門名稱、啟用狀態及顯示順序。</p>
 </div>
-<button id="baseDataCreateButton" type="button" class="btn btn-primary page-heading-action" onclick="openBaseDataCreate()"><i data-lucide="circle-plus"></i><span>新增印鑑</span></button>
+<button id="baseDataCreateButton" type="button" class="btn btn-primary page-heading-action" onclick="openBaseDataCreate()">新增印鑑</button>
 </div>
 <div class="section-divider"></div>
 <div class="base-data-tabs" role="tablist" aria-label="基礎資料類別">
-<button type="button" id="baseDataSealTab" class="base-data-tab active" role="tab" aria-selected="true" onclick="showBaseDataSection('seal',this)"><i data-lucide="badge-check"></i><span>印鑑設定</span><b id="sealCountBadge">0</b></button>
-<button type="button" id="baseDataDeptTab" class="base-data-tab" role="tab" aria-selected="false" onclick="showBaseDataSection('department',this)"><i data-lucide="building-2"></i><span>部門設定</span><b id="departmentCountBadge">0</b></button>
+<button type="button" id="baseDataSealTab" class="base-data-tab active" role="tab" aria-selected="true" onclick="showBaseDataSection('seal',this)"><span>印鑑設定</span><b id="sealCountBadge">0</b></button>
+<button type="button" id="baseDataDeptTab" class="base-data-tab" role="tab" aria-selected="false" onclick="showBaseDataSection('department',this)"><span>部門設定</span><b id="departmentCountBadge">0</b></button>
 </div>
 
 <section id="baseDataSealSection" class="base-data-section">
@@ -864,11 +858,11 @@ onclick="resetAuditFilter()">
 <p class="page-description">維護行政、通用問卷與印鑑系統共用的人員主檔；印鑑系統角色仍請至「權限管理」另行設定。</p>
 </div>
 <div class="member-toolbar-actions">
-<button type="button" class="btn btn-primary btn-inline" onclick="startNewSharedMember()"><i data-lucide="user-plus"></i><span>新增人員</span></button>
-<details class="member-more-menu"><summary class="btn btn-gray" aria-label="更多名單作業"><i data-lucide="ellipsis"></i><span>更多</span></summary><div class="member-more-menu-list">
-<button type="button" onclick="chooseMemberImport()"><i data-lucide="file-up"></i><span>匯入 Excel</span></button>
-<button type="button" onclick="exportSharedMembers()"><i data-lucide="file-down"></i><span>匯出名單</span></button>
-<button type="button" onclick="downloadMemberTemplate()"><i data-lucide="file-spreadsheet"></i><span>下載標準範本</span></button>
+<button type="button" class="btn btn-primary btn-inline" onclick="startNewSharedMember()"><span>新增人員</span></button>
+<details class="member-more-menu"><summary class="btn btn-gray" aria-label="更多名單作業"><i data-lucide="ellipsis" aria-hidden="true"></i><span>更多</span></summary><div class="member-more-menu-list">
+<button type="button" onclick="chooseMemberImport()"><i data-lucide="file-up" aria-hidden="true"></i><span>匯入 Excel</span></button>
+<button type="button" onclick="exportSharedMembers()"><i data-lucide="file-down" aria-hidden="true"></i><span>匯出名單</span></button>
+<button type="button" onclick="downloadMemberTemplate()"><i data-lucide="file-down" aria-hidden="true"></i><span>下載標準範本</span></button>
 </div></details>
 <input id="memberImportInput" class="file-input-hidden" type="file" accept=".xlsx,.xls,.csv" onchange="importSharedMembers(this.files[0]);this.value=''" aria-label="匯入人員 Excel">
 </div>
@@ -924,7 +918,7 @@ class="detail-title-icon">
 
 <p class="page-description">從三套系統共用人員名單選擇成員，再設定此人於印鑑系統的獨立角色與啟用狀態</p>
 </div>
-<button type="button" class="btn btn-primary page-heading-action" onclick="openPermissionCreateModal()"><i data-lucide="user-plus"></i><span>新增權限</span></button>
+<button type="button" class="btn btn-primary page-heading-action" onclick="openPermissionCreateModal()"><span>新增權限</span></button>
 </div>
 
 <div class="permission-role-guide" aria-label="印鑑系統角色說明">
@@ -955,7 +949,7 @@ class="detail-title-icon">
 <div class="management-search-input"><i data-lucide="search"></i><input id="permissionSearch" placeholder="搜尋姓名、部門或員工編號" oninput="renderUserList()"></div>
 <select id="permissionRoleFilter" onchange="renderUserList()" aria-label="角色篩選"><option value="all">全部角色</option><option value="user">一般使用者</option><option value="viewer">檢視者</option><option value="admin">系統管理員</option></select>
 <select id="permissionStatusFilter" onchange="renderUserList()" aria-label="狀態篩選"><option value="all">全部狀態</option><option value="active">啟用</option><option value="inactive">停用</option></select>
-<button type="button" class="btn btn-gray btn-inline" onclick="resetPermissionFilters()"><i data-lucide="rotate-ccw"></i><span>清除條件</span></button>
+<button type="button" class="btn btn-gray btn-inline" onclick="resetPermissionFilters()"><span>清除條件</span></button>
 </div>
 
 <div id="userListArea"></div>
@@ -1004,7 +998,7 @@ class="detail-title-icon">
 <div class="form-group log-search-field"><label for="loginSearch">搜尋</label><div class="management-search-input"><i data-lucide="search"></i><input id="loginSearch" placeholder="姓名、部門、員工編號或 Email" oninput="filterLoginLogs()"></div></div>
 <label class="audit-date-field"><span>起日</span><input type="date" id="loginDateStart" onchange="filterLoginLogs()"></label>
 <label class="audit-date-field"><span>迄日</span><input type="date" id="loginDateEnd" onchange="filterLoginLogs()"></label>
-<button type="button" class="btn btn-gray" onclick="resetLoginFilter()"><i data-lucide="rotate-ccw"></i><span>清除條件</span></button>
+<button type="button" class="btn btn-gray" onclick="resetLoginFilter()"><span>清除條件</span></button>
 </div>
 
 <div id="loginActiveFilters" class="management-active-filters" aria-live="polite"></div>
@@ -1196,6 +1190,23 @@ onclick="savePendingRecord()">
 
 </div>
 
+</dialog>
+
+<dialog id="currentBorrowDetails" class="current-borrow-dialog" aria-labelledby="currentBorrowDetailsTitle">
+    <div class="current-borrow-head">
+        <div>
+            <h2 id="currentBorrowDetailsTitle">借用詳情</h2>
+            <p id="currentBorrowDetailsCaption"></p>
+        </div>
+        <div class="calendar-detail-head-actions">
+            <span id="currentBorrowDetailsStatus" class="calendar-detail-status"></span>
+            <button type="button" class="management-modal-close" data-close-borrow-details aria-label="關閉借用詳情" autofocus><span aria-hidden="true">×</span></button>
+        </div>
+    </div>
+    <div class="current-borrow-body" id="currentBorrowDetailsBody"></div>
+    <div class="modal-footer">
+        <button type="button" class="btn btn-gray" data-close-borrow-details>關閉</button>
+    </div>
 </dialog>
 
 <div id="borrowConfirmOverlay" class="edit-modal-overlay">
@@ -1403,7 +1414,7 @@ onclick="confirmReturnSeal()">
 </section>
 </div>
 
-    <script defer src="./app.js?v=v1538-mobile-layout"></script>
+    <script defer src="./app.js?v=v1539-controls"></script>
 
 </body>
 </html>

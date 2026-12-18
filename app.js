@@ -764,7 +764,7 @@ ${escapeAuditText(auditActionLabels[log.action] || log.action || "-")}
 <td>${escapeAuditText(auditCategoryLabels[log.category] || log.category || "-")}</td>
 <td>${escapeAuditText(log.targetLabel || log.targetId || "-")}</td>
 <td class="audit-summary-cell">${escapeAuditText(getAuditSummary(log))}</td>
-<td><button type="button" class="btn btn-gray btn-sm" onclick="openAuditDetail('${escapeAuditText(log.id)}')"><i data-lucide="eye"></i><span>查看詳情</span></button></td>
+<td><button type="button" class="btn btn-gray btn-sm" onclick="openAuditDetail('${escapeAuditText(log.id)}')">查看詳情</button></td>
 </tr>
 `;
 }).join("");
@@ -1792,9 +1792,7 @@ function updateBaseDataCreateAction(){
 const isSeal = activeBaseDataSection !== "department";
 const button = document.getElementById("baseDataCreateButton");
 if(!button) return;
-button.innerHTML = `<i data-lucide="circle-plus"></i><span>新增${isSeal ? "印鑑" : "部門"}</span>`;
-button.setAttribute("aria-label",`新增${isSeal ? "印鑑" : "部門"}`);
-lucide.createIcons();
+button.textContent = `新增${isSeal ? "印鑑" : "部門"}`;
 }
 
 window.showPage = showPage;
@@ -3613,13 +3611,15 @@ function renderBorrowPanelState(){
 const title = document.getElementById("borrowPanelTitle");
 const description = document.getElementById("borrowPanelDescription");
 const meta = document.getElementById("borrowedMeta");
+const detailsButton = document.getElementById("currentBorrowDetailsButton");
 const confirmButton = document.getElementById("confirmBorrowMainButton");
 const editButton = document.getElementById("editBorrowedButton");
 const saveButton = document.getElementById("saveBorrowedButton");
 const cancelButton = document.getElementById("cancelBorrowEditButton");
 
 const concurrentButton = document.getElementById("concurrentBorrowButton");
-[confirmButton,editButton,saveButton,cancelButton,concurrentButton].filter(Boolean)
+meta.classList.remove("borrowed-meta-switcher");
+[confirmButton,editButton,saveButton,cancelButton,concurrentButton,detailsButton].filter(Boolean)
 .forEach(button=>button.classList.add("hidden"));
 
 if(selectedBorrowRecordId){
@@ -3638,34 +3638,17 @@ title.textContent = borrowPanelMode === "edit" ? "編輯借用資料" : "目前�
 description.textContent = borrowPanelMode === "edit"
 ? "修改完成後請儲存變更"
 : "此印鑑目前借出中；如需登記另一位借用人，請使用新增同印鑑借用";
-let switcherHtml = '';
+detailsButton.classList.remove("hidden");
+meta.classList.toggle("hidden",activeRecords.length < 2);
 if (activeRecords.length > 1) {
-    switcherHtml = `<div class="active-record-switcher">
-        <i data-lucide="layers"></i> 同印鑑有 ${activeRecords.length} 筆借出中：
-        <select onchange="switchActiveRecord(this.value)">
-            ${activeRecords.map((r, idx) => `<option value="${r.id}" ${r.id === selectedBorrowRecordId ? 'selected' : ''}>[${idx+1}] ${escapeHtml(r.borrower)}</option>`).join('')}
+    meta.classList.add("borrowed-meta-switcher");
+    meta.innerHTML = `<div class="active-record-switcher">
+        <label for="activeSealLoanSelect">同印鑑借用（${activeRecords.length} 筆）</label>
+        <select id="activeSealLoanSelect" onchange="switchActiveRecord(this.value)">
+            ${activeRecords.map((r, idx) => `<option value="${escapeHtml(r.id)}" ${r.id === selectedBorrowRecordId ? 'selected' : ''}>[${idx+1}] ${escapeHtml(r.borrower)}</option>`).join('')}
         </select>
     </div>`;
 }
-
-meta.classList.remove("hidden");
-meta.innerHTML = switcherHtml + `
-<div class="borrowed-meta-item">
-<span>印鑑</span>
-<b>${escapeHtml(active.seal || "-")}</b>
-</div>
-<div class="borrowed-meta-item">
-<span>借用時間</span>
-<b>${formatDate(active.borrowTime)}</b>
-</div>
-<div class="borrowed-meta-item">
-<span>預計歸還</span>
-<b>${active.expectedReturnTime ? formatDate(active.expectedReturnTime) : "未設定"}</b>
-</div>
-<div class="borrowed-meta-item">
-<span>已借用時間</span>
-<b>${getBorrowDuration(active.borrowTime)}</b>
-</div>`;
 
 setBorrowFormDisabled(borrowPanelMode !== "edit");
 
@@ -5592,6 +5575,7 @@ sidebar.classList.contains("collapsed")
 let sealCalendar = null;
 let sealCalendarFilter = "all";
 let sealCalendarEvents = [];
+let calendarListFrame = 0;
 
 const SEAL_CALENDAR_STATUS = {
     pending:{label:"待借出",className:"calendar-event-pending",background:"#f9edcf",border:"#d4a849",text:"#725014"},
@@ -5653,19 +5637,24 @@ function calendarStatusEvent(status,event){
 }
 
 function tidyCalendarListDays(calendarElement){
-    window.requestAnimationFrame(()=>{
+    if(calendarListFrame) return;
+    calendarListFrame = window.requestAnimationFrame(()=>{
+        calendarListFrame = 0;
         const rows = [...calendarElement.querySelectorAll('.fc-list-table tbody > tr')];
-        rows.forEach((row,index)=>{
-            if(!row.classList.contains('fc-list-day')) return;
-            let hasVisibleEvent = false;
-            for(let cursor=index+1; cursor<rows.length && !rows[cursor].classList.contains('fc-list-day'); cursor+=1){
-                if(rows[cursor].classList.contains('fc-list-event') && getComputedStyle(rows[cursor]).display !== 'none'){
-                    hasVisibleEvent = true;
-                    break;
-                }
+        const weekStart = calendarDateKey(sealCalendar?.view?.activeStart);
+        let heading;
+        for(const row of rows){
+            if(row.classList.contains('fc-list-day')){
+                heading = row;
+                heading.hidden = true;
+            }else if(heading && row.classList.contains('fc-list-event')){
+                const showContinuation = row.classList.contains('seal-list-cross-week') &&
+                    heading.dataset.date === weekStart;
+                row.classList.toggle('seal-list-first-day',showContinuation);
+                const repeated = row.classList.contains('seal-list-repeat') && !showContinuation;
+                if(!repeated) heading.hidden = false;
             }
-            row.style.display = hasVisibleEvent ? '' : 'none';
-        });
+        }
     });
 }
 
@@ -5706,17 +5695,21 @@ function initSealCalendar() {
         return;
     }
     sealCalendar = new FullCalendar.Calendar(calendarEl, {
-        initialView: window.matchMedia('(max-width: 768px)').matches ? 'listMonth' : 'dayGridMonth',
+        initialView: mobileNavigationMedia.matches ? 'listMonth' : 'dayGridMonth',
         locale: 'zh-tw',
         firstDay: 0,
-        headerToolbar: {
-            left: 'prev,next today',
-            center: 'title',
-            right: 'dayGridMonth,timeGridWeek,listMonth'
-        },
+        headerToolbar: calendarToolbar(mobileNavigationMedia.matches),
         displayEventTime: true,
         views: {
-            dayGridMonth: {displayEventTime:false}
+            dayGridMonth: {displayEventTime:false},
+            listMonth: {displayEventEnd:false},
+            listWeek: {
+                displayEventEnd:false,
+                titleFormat:{year:'numeric',month:'numeric',day:'numeric'},
+                listDayFormat:{month:'numeric',day:'numeric',weekday:'short'},
+                listDaySideFormat:false,
+                nextDayThreshold:'00:00:00'
+            }
         },
         eventTimeFormat:{hour:'2-digit',minute:'2-digit',hour12:false},
         titleFormat:{year:'numeric',month:'long'},
@@ -5731,7 +5724,8 @@ function initSealCalendar() {
             today: '今天',
             month: '月曆',
             week: '週',
-            list: '清單'
+            listWeek: '週',
+            listMonth: '清單'
         },
         height: 'auto',
         fixedWeekCount:false,
@@ -5739,19 +5733,17 @@ function initSealCalendar() {
         moreLinkContent:arg=>`另有 ${arg.num} 筆`,
         noEventsContent:'目前沒有符合條件的借用行程',
         events: [],
-        eventDidMount:function(info){
-            if(info.view.type.startsWith('list')){
-                if(!info.isStart){
-                    info.el.style.display = 'none';
-                    tidyCalendarListDays(calendarEl);
-                    return;
-                }
-                const timeCell = info.el.querySelector('.fc-list-event-time');
-                if(timeCell && info.event.start){
-                    timeCell.textContent = info.event.start.toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit',hour12:false});
-                }
-                tidyCalendarListDays(calendarEl);
+        datesSet:()=>tidyCalendarListDays(calendarEl),
+        eventsSet:()=>tidyCalendarListDays(calendarEl),
+        eventClassNames:info=>{
+            if(!info.view.type.startsWith('list') || info.isStart) return [];
+            if(info.view.type === 'listWeek' && info.event.start && info.event.start < info.view.activeStart){
+                return ['seal-list-repeat','seal-list-cross-week'];
             }
+            return ['seal-list-repeat'];
+        },
+        eventDidMount:function(info){
+            if(info.view.type.startsWith('list')) tidyCalendarListDays(calendarEl);
             const props = info.event.extendedProps;
             const label = `${props.status}｜${props.seal}｜${props.borrower}`;
             info.el.setAttribute('title',label);
@@ -5764,6 +5756,22 @@ function initSealCalendar() {
     });
     sealCalendar.render();
 }
+
+function calendarToolbar(compact){
+    return {
+        left:'prev,next today',
+        center:'title',
+        right:compact ? 'dayGridMonth,listWeek,listMonth' : 'dayGridMonth,timeGridWeek,listMonth'
+    };
+}
+
+mobileNavigationMedia.addEventListener("change",event=>{
+    if(!sealCalendar) return;
+    sealCalendar.setOption("headerToolbar",calendarToolbar(event.matches));
+    const currentView = sealCalendar.view.type;
+    if(event.matches && currentView === "timeGridWeek") sealCalendar.changeView("listWeek");
+    if(!event.matches && currentView === "listWeek") sealCalendar.changeView("timeGridWeek");
+});
 
 function loadCalendarEvents() {
     const events = [];
@@ -6110,6 +6118,50 @@ window.filterSealCalendar = function(status,button){
 function calendarDetailItem(label,value,wide=false){
     return `<div class="calendar-detail-item${wide ? ' is-wide' : ''}"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value || '-')}</strong></div>`;
 }
+
+const currentBorrowDetails = document.getElementById("currentBorrowDetails");
+
+function formatBorrowDetailsTime(value){
+    const localTime = calendarIsoString(value);
+    return localTime ? localTime.slice(0,16).replaceAll("-","/").replace("T"," ") : "未設定";
+}
+
+document.getElementById("currentBorrowDetailsButton").addEventListener("click",()=>{
+    const record = records.find(item=>item.id === selectedBorrowRecordId && !item.returnTime);
+    if(!record || currentBorrowDetails.open || isViewerRole()) return;
+    const statusKey = getCalendarRecordStatus(record);
+    const status = document.getElementById("currentBorrowDetailsStatus");
+    status.className = `calendar-detail-status status-${statusKey}`;
+    status.textContent = SEAL_CALENDAR_STATUS[statusKey].label;
+    document.getElementById("currentBorrowDetailsTitle").textContent = record.seal || "借用詳情";
+    document.getElementById("currentBorrowDetailsCaption").textContent =
+        [record.borrower,record.department].filter(Boolean).join(" · ") || "借用人未設定";
+    const start = calendarValueToDate(record.borrowTime);
+    const duration = start && +start <= Date.now() ? getBorrowDuration(start) : "—";
+    document.getElementById("currentBorrowDetailsBody").innerHTML = `
+        <section>
+            <h3>借還時間</h3>
+            <div class="calendar-detail-grid current-borrow-timing">
+                ${calendarDetailItem("借出時間",formatBorrowDetailsTime(record.borrowTime))}
+                ${calendarDetailItem("預計歸還",formatBorrowDetailsTime(record.expectedReturnTime))}
+                ${calendarDetailItem("已借用",duration)}
+            </div>
+        </section>
+        <section>
+            <h3>案件資料</h3>
+            <div class="calendar-detail-grid">
+                ${calendarDetailItem("計畫編號",record.projectNo)}
+                ${calendarDetailItem("表單編號",record.formNo)}
+                ${calendarDetailItem("用途",record.purpose,true)}
+            </div>
+        </section>`;
+    currentBorrowDetails.showModal();
+    document.getElementById("currentBorrowDetailsBody").scrollTop = 0;
+});
+
+currentBorrowDetails.querySelectorAll("[data-close-borrow-details]").forEach(button=>{
+    button.addEventListener("click",()=>currentBorrowDetails.close());
+});
 
 function openCalendarDetail(event){
     const overlay = document.getElementById('calendarDetailOverlay');
