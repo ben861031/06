@@ -3,10 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>印鑑借用管理系統 v15.37</title>
+<title>印鑑借用管理系統 v15.38</title>
 
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./styles.css?v=v1536-same-seal">
+<link rel="stylesheet" href="./styles.css?v=v1538-mobile-layout">
 
 <script defer src="https://unpkg.com/lucide@latest"></script>
 
@@ -348,9 +348,9 @@ onclick="openPendingModal()">
 
 <div class="section-divider"></div>
 
-<div class="table-wrap">
+<div class="table-wrap mobile-record-wrap">
 
-<table class="management-table">
+<table class="management-table mobile-record-table pending-record-cards" role="table" aria-label="待借用案件">
 
 <thead>
 <tr>
@@ -414,11 +414,11 @@ onclick="openPendingModal()">
 <section id="capacityCalendarPanel" aria-label="排程與容量" class="hidden">
 <div class="capacity-toolbar">
 <div class="capacity-week-nav" aria-label="排程週次">
-<button type="button" class="btn btn-gray" data-capacity-week="-1">上一週</button>
+<button type="button" class="btn btn-gray" data-capacity-week="-1" aria-label="上一週"><span class="capacity-week-text">上一週</span><span class="capacity-week-arrow" aria-hidden="true">‹</span></button>
 <button type="button" class="btn btn-gray" data-capacity-week="0">本週</button>
-<button type="button" class="btn btn-gray" data-capacity-week="1">下一週</button>
+<button type="button" class="btn btn-gray" data-capacity-week="1" aria-label="下一週"><span class="capacity-week-text">下一週</span><span class="capacity-week-arrow" aria-hidden="true">›</span></button>
 </div>
-<h3 id="capacityWeekLabel" aria-live="polite"></h3>
+<h3 id="capacityWeekLabel" aria-live="polite"><span id="capacityWeekStart"></span> – <span id="capacityWeekEndYear"></span><span id="capacityWeekEnd"></span></h3>
 <div class="capacity-actions">
 <button type="button" class="btn btn-gray" id="capacityRefresh">重新整理</button>
 <button type="button" class="btn btn-primary" onclick="openPendingModal()">新增待借用</button>
@@ -447,13 +447,13 @@ class="detail-title-icon">
 
 </h2>
 
-<p style="margin:10px 0 20px;color:#64748b;">
+<p class="page-description">
 目前尚未歸還之印鑑借用案件
 </p>
 
-<div class="table-wrap">
+<div class="table-wrap mobile-record-wrap">
 
-<table>
+<table class="mobile-record-table return-record-cards" role="table" aria-label="待歸還印鑑">
 
 <thead>
 <tr>
@@ -1403,7 +1403,7 @@ onclick="confirmReturnSeal()">
 </section>
 </div>
 
-    <script defer src="./app.js?v=v1537-capacity-label"></script>
+    <script defer src="./app.js?v=v1538-mobile-layout"></script>
 
 </body>
 </html>

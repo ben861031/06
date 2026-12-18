@@ -2709,8 +2709,8 @@ table.innerHTML = "";
 if(pendingRecords.length===0){
 
 table.innerHTML=`
-<tr>
-<td class="table-empty-cell" colspan="${currentRole === "viewer" ? 7 : 8}">
+<tr role="row">
+<td role="cell" class="table-empty-cell" colspan="${currentRole === "viewer" ? 7 : 8}">
 目前無待借用案件
 </td>
 </tr>
@@ -2734,8 +2734,8 @@ String(b.projectNo || ""),
 if(visiblePendingRecords.length===0){
 
 table.innerHTML=`
-<tr>
-<td class="table-empty-cell" colspan="${currentRole === "viewer" ? 7 : 8}">
+<tr role="row">
+<td role="cell" class="table-empty-cell" colspan="${currentRole === "viewer" ? 7 : 8}">
 目前無待借用案件
 </td>
 </tr>
@@ -2757,14 +2757,14 @@ const schedule = borrowTime || returnTime ? `<div class="pending-schedule">
 </div>` : "—";
 
 table.innerHTML += `
-<tr>
-<td>${escapeHtml(item.borrower)}</td>
-<td>${escapeHtml(item.department)}</td>
-<td>${escapeHtml(item.projectNo)}</td>
-<td>${formNo ? escapeHtml(formNo) : '<span class="pending-form-missing">待補編號</span>'}</td>
-<td>${schedule}</td>
-<td>${escapeHtml(item.purpose)}</td>
-<td>
+<tr role="row">
+<td role="cell" class="mobile-record-title">${escapeHtml(item.borrower)}</td>
+<td role="cell" data-label="部門">${escapeHtml(item.department)}</td>
+<td role="cell" data-label="計畫編號">${escapeHtml(item.projectNo)}</td>
+<td role="cell" data-label="表單編號">${formNo ? escapeHtml(formNo) : '<span class="pending-form-missing">待補編號</span>'}</td>
+<td role="cell" class="mobile-record-wide" data-label="預計借還時間">${schedule}</td>
+<td role="cell" class="mobile-record-wide" data-label="用途">${escapeHtml(item.purpose)}</td>
+<td role="cell" class="mobile-record-status">
 
 ${item.status==="已轉正式借用"
 
@@ -2775,7 +2775,7 @@ ${item.status==="已轉正式借用"
 
 </td>
 
-<td class="pending-action-column">
+<td role="cell" class="pending-action-column mobile-record-actions">
 
 ${currentRole === "viewer"
 
@@ -4524,8 +4524,8 @@ records
 if(activeReturnRecords.length===0){
 
 table.innerHTML = `
-<tr>
-<td class="table-empty-cell" colspan="8">目前無待歸還印鑑</td>
+<tr role="row">
+<td role="cell" class="table-empty-cell" colspan="8">目前無待歸還印鑑</td>
 </tr>
 `;
 
@@ -4541,15 +4541,15 @@ document.createElement("tr");
 
 tr.innerHTML = `
 
-<td>${r.seal}</td>
-<td>${r.borrower}</td>
-<td>${r.department}</td>
-<td>${r.projectNo || ""}</td>
-<td>${r.formNo || ""}</td>
-<td>${r.purpose}</td>
-<td>${formatDate(r.borrowTime)}</td>
+<td role="cell" class="mobile-record-title">${escapeHtml(r.seal)}</td>
+<td role="cell" data-label="借用人">${escapeHtml(r.borrower)}</td>
+<td role="cell" data-label="部門">${escapeHtml(r.department)}</td>
+<td role="cell" data-label="計畫編號">${escapeHtml(r.projectNo)}</td>
+<td role="cell" class="mobile-record-wide" data-label="表單編號">${escapeHtml(r.formNo)}</td>
+<td role="cell" class="mobile-record-wide" data-label="用途">${escapeHtml(r.purpose)}</td>
+<td role="cell" class="mobile-record-wide" data-label="借用時間">${formatDate(r.borrowTime)}</td>
 
-<td><div class="operation-cell return-text-actions">
+<td role="cell" class="mobile-record-actions"><div class="operation-cell return-text-actions">
 <button type="button" class="btn btn-return btn-sm" onclick="openReturnModal('${r.id}')">歸還</button>
 </div></td>
 `;
@@ -6012,8 +6012,12 @@ function renderCapacitySchedule(){
         records,pending:pendingRecords,toDate:calendarValueToDate
     });
     const {days,visible,unscheduled,capacity,peak,overloadDays,pendingCount} = capacityWeek;
-    document.getElementById("capacityWeekLabel").textContent =
-        `${calendarDateKey(days[0].start).replaceAll("-","/")} – ${calendarDateKey(days[6].start).replaceAll("-","/")}`;
+    const firstDate = calendarDateKey(days[0].start).replaceAll("-","/");
+    const lastDate = calendarDateKey(days[6].start).replaceAll("-","/");
+    const sameYear = firstDate.slice(0,4) === lastDate.slice(0,4);
+    document.getElementById("capacityWeekStart").textContent = firstDate;
+    document.getElementById("capacityWeekEndYear").textContent = sameYear ? lastDate.slice(0,5) : "";
+    document.getElementById("capacityWeekEnd").textContent = sameYear ? lastDate.slice(5) : lastDate;
     const loanItems = visible.filter(item=>item.kind === "loan");
     const enabledNames = new Set(sealList.filter(seal=>seal.active !== false && seal.name).map(seal=>seal.name));
     const occupiedNames = loanItems.map(item=>item.record.seal || "未記載印鑑");
