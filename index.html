@@ -3,10 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>印鑑借用管理系統 v15.39</title>
+<title>印鑑借用管理系統 v15.40</title>
 
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./styles.css?v=v1539-controls">
+<link rel="stylesheet" href="./styles.css?v=v1540-layout">
 
 <script defer src="https://unpkg.com/lucide@latest"></script>
 
@@ -160,7 +160,7 @@ transition:.15s;
 
 <div class="panel borrow-page-panel">
 
-<div class="page-heading">
+<div class="page-heading borrow-page-heading-row">
 <div class="page-heading-main">
 <h2 class="detail-title">
 <i data-lucide="clipboard-list" class="detail-title-icon"></i>
@@ -745,16 +745,6 @@ type="text"
 id="auditSearch"
 placeholder="搜尋操作者、Email、印鑑或案件資料"></div>
 
-<select id="auditActionFilter">
-<option value="">全部操作</option>
-<option value="borrow">借用</option>
-<option value="return">歸還</option>
-<option value="update">修改</option>
-<option value="delete">刪除</option>
-<option value="create">新增</option>
-<option value="permission">權限異動</option>
-</select>
-
 <label class="audit-date-field">
 <span>起日</span>
 <input type="date" id="auditDateStart">
@@ -764,6 +754,16 @@ placeholder="搜尋操作者、Email、印鑑或案件資料"></div>
 <span>迄日</span>
 <input type="date" id="auditDateEnd">
 </label>
+
+<select id="auditActionFilter" aria-label="操作類型">
+<option value="">全部操作</option>
+<option value="borrow">借用</option>
+<option value="return">歸還</option>
+<option value="update">修改</option>
+<option value="delete">刪除</option>
+<option value="create">新增</option>
+<option value="permission">權限異動</option>
+</select>
 
 <button
 type="button"
@@ -821,10 +821,10 @@ onclick="resetAuditFilter()">
 <!-- 基礎設定 -->
 <div id="baseDataPage" class="hidden">
 <div class="panel">
-<div class="page-heading borrow-page-heading-row">
+<div class="page-heading base-data-page-heading">
 <div class="page-heading-main">
 <h2 class="detail-title"><i data-lucide="database" class="detail-title-icon"></i>基礎設定</h2>
-<p class="page-description">集中管理印鑑與部門名稱、啟用狀態及顯示順序。</p>
+<p class="page-description">管理印鑑與部門的名稱、狀態與排序。</p>
 </div>
 <button id="baseDataCreateButton" type="button" class="btn btn-primary page-heading-action" onclick="openBaseDataCreate()">新增印鑑</button>
 </div>
@@ -852,10 +852,10 @@ onclick="resetAuditFilter()">
 
 <div class="panel">
 
-<div class="member-toolbar">
-<div>
+<div class="page-heading member-toolbar">
+<div class="page-heading-main">
 <h2 class="detail-title"><i data-lucide="contact-round" class="detail-title-icon"></i>人員管理</h2>
-<p class="page-description">維護行政、通用問卷與印鑑系統共用的人員主檔；印鑑系統角色仍請至「權限管理」另行設定。</p>
+<p class="page-description">維護行政、通用問卷與印鑑系統的共用名單。印鑑角色請至「權限管理」設定。</p>
 </div>
 <div class="member-toolbar-actions">
 <button type="button" class="btn btn-primary btn-inline" onclick="startNewSharedMember()"><span>新增人員</span></button>
@@ -916,7 +916,7 @@ class="detail-title-icon">
 
 </h2>
 
-<p class="page-description">從三套系統共用人員名單選擇成員，再設定此人於印鑑系統的獨立角色與啟用狀態</p>
+<p class="page-description">從共用名單選擇人員，設定印鑑系統的角色與啟用狀態。</p>
 </div>
 <button type="button" class="btn btn-primary page-heading-action" onclick="openPermissionCreateModal()"><span>新增權限</span></button>
 </div>
