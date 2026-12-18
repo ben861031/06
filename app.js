@@ -1733,9 +1733,15 @@ document
 
 document
 .querySelectorAll(".menu-item")
-.forEach(item=>item.classList.remove("active"));
+.forEach(item=>{
+item.classList.remove("active");
+item.removeAttribute("aria-current");
+});
 
 el.classList.add("active");
+el.setAttribute("aria-current","page");
+
+if(closeMobileNavigation()) window.scrollTo(0,0);
 
 localStorage.setItem(
     "lastPage",
@@ -1792,6 +1798,48 @@ lucide.createIcons();
 }
 
 window.showPage = showPage;
+const mobileNavigationMedia = window.matchMedia("(max-width:820px), (max-width:980px) and (pointer:coarse)");
+const mobileMenuToggle = document.getElementById("mobileMenuToggle");
+const mobileNavDrawer = document.getElementById("mobileNavDrawer");
+const mobileNavBody = mobileNavDrawer.querySelector(".mobile-nav-body");
+const primaryNavigation = document.getElementById("primaryNavigation");
+const navigationAccount = document.getElementById("navigationAccount");
+
+function openMobileNavigation(){
+    if(!mobileNavigationMedia.matches || mobileNavDrawer.open) return;
+    mobileNavBody.append(navigationAccount,primaryNavigation);
+    mobileNavDrawer.showModal();
+    mobileNavBody.scrollTop = 0;
+    mobileMenuToggle.setAttribute("aria-expanded","true");
+}
+
+function restoreDesktopNavigation(){
+    if(mobileNavDrawer.open) return;
+    mobileMenuToggle.after(primaryNavigation,navigationAccount);
+    mobileMenuToggle.setAttribute("aria-expanded","false");
+}
+
+function closeMobileNavigation(){
+    if(!mobileNavDrawer.open) return false;
+    mobileNavDrawer.close();
+    restoreDesktopNavigation();
+    return true;
+}
+
+mobileMenuToggle.addEventListener("click",openMobileNavigation);
+mobileNavDrawer.querySelector(".mobile-nav-close").addEventListener("click",closeMobileNavigation);
+mobileNavDrawer.addEventListener("close",restoreDesktopNavigation);
+mobileNavDrawer.addEventListener("click",event=>{
+    if(event.target !== mobileNavDrawer) return;
+    const {left,right,top,bottom} = mobileNavDrawer.getBoundingClientRect();
+    if(event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom){
+        closeMobileNavigation();
+    }
+});
+mobileNavigationMedia.addEventListener("change",event=>{
+    if(!event.matches) closeMobileNavigation();
+});
+
 document.getElementById("homeBrand")?.addEventListener("click",()=>{
     const menu = document.querySelector('.menu-item[data-tooltip="借用登記"]');
     if(!menu) return;
@@ -3500,6 +3548,7 @@ return;
 selectedBorrowRecordId = null;
 borrowPanelMode = "new";
 selectedBorrowSeal = "";
+concurrentBorrowMode = false;
 document.getElementById("seal").value = "";
 populateBorrowForm(pendingTransferDraft || item);
 
@@ -3518,10 +3567,12 @@ document.getElementById("pendingTransferBanner").classList.add("hidden");
 resetBorrowForm();
 }
 
+function getActiveSealLoans(sealName){
+return records.filter(record=>record.seal === sealName && !record.returnTime);
+}
+
 function selectBorrowSeal(sealName){
-const activeRecords = records.filter(record=>
-record.seal===sealName && !record.returnTime
-);
+const activeRecords = getActiveSealLoans(sealName);
 
 selectedBorrowSeal = sealName;
 concurrentBorrowMode = false;
@@ -3547,12 +3598,12 @@ renderStatus();
 
 function startConcurrentBorrow(){
 if(blockViewerAction()) return;
-if(!selectedBorrowSeal) return;
+if(!selectedBorrowSeal || !getActiveSealLoans(selectedBorrowSeal).length) return;
 
 selectedBorrowRecordId = null;
 borrowPanelMode = "new";
 concurrentBorrowMode = true;
-populateBorrowForm({});
+if(!currentPendingIndex) populateBorrowForm({});
 document.getElementById("seal").value = selectedBorrowSeal;
 renderBorrowPanelState();
 renderStatus();
@@ -3642,8 +3693,8 @@ title.textContent = currentPendingIndex
 : "借用資料";
 description.textContent = currentPendingIndex
 ? pendingTransferDraft?.formNo
-    ? "資料已帶入，請選擇一組可借用印鑑。"
-    : "請選擇可借用印鑑，並填寫表單編號後確認借用。"
+    ? "資料已帶入，請選擇一組印鑑。"
+    : "請選擇印鑑，並填寫表單編號後確認借用。"
 : concurrentBorrowMode
 ? `正在為「${selectedBorrowSeal}」新增另一筆借用資料`
 : selectedBorrowSeal
@@ -3651,6 +3702,25 @@ description.textContent = currentPendingIndex
 : "請先從左側選擇一組可借用印鑑";
 
 meta.classList.add("hidden");
+if(currentPendingIndex && selectedBorrowSeal){
+    const activeLoans = getActiveSealLoans(selectedBorrowSeal);
+    if(activeLoans.length){
+        const borrowers = [...new Set(activeLoans.map(loan=>loan.borrower).filter(Boolean))];
+        const details = document.createElement("div");
+        details.className = "borrowed-meta-item pending-current-borrowers";
+        const label = document.createElement("span");
+        label.textContent = "目前借用人";
+        const names = document.createElement("b");
+        names.textContent = borrowers.join("、") || "未填借用人";
+        details.append(label,names);
+        meta.replaceChildren(details);
+        meta.classList.remove("hidden");
+        description.textContent = concurrentBorrowMode
+            ? "已選擇同印鑑借用，請核對待借用案件資料後確認。"
+            : "此印鑑正在借出。如需共用，請先點「新增同印鑑借用」。";
+        if(!concurrentBorrowMode) concurrentButton.classList.remove("hidden");
+    }
+}
 setBorrowFormDisabled(false);
 confirmButton.classList.remove("hidden");
 confirmButton.disabled = true;
@@ -3666,9 +3736,11 @@ lucide.createIcons();
 }
 
 function updateBorrowFormProgress(){
-const hasSeal = Boolean((document.getElementById("seal")?.value || "").trim());
+const sealName = (document.getElementById("seal")?.value || "").trim();
+const hasSeal = Boolean(sealName);
 const requiredIds = ["borrower","department","projectNo","formNo","purpose"];
 const formComplete = requiredIds.every(id=>Boolean((document.getElementById(id)?.value || "").trim()));
+const canConfirm = hasSeal && formComplete && (concurrentBorrowMode || !getActiveSealLoans(sealName).length);
 const stepSeal = document.getElementById("borrowStepSeal");
 const stepForm = document.getElementById("borrowStepForm");
 const stepConfirm = document.getElementById("borrowStepConfirm");
@@ -3678,11 +3750,11 @@ stepSeal?.classList.toggle("is-active",!hasSeal);
 stepSeal?.classList.toggle("is-complete",hasSeal);
 stepForm?.classList.toggle("is-active",hasSeal && !formComplete);
 stepForm?.classList.toggle("is-complete",hasSeal && formComplete);
-stepConfirm?.classList.toggle("is-active",hasSeal && formComplete);
+stepConfirm?.classList.toggle("is-active",canConfirm);
 stepConfirm?.classList.remove("is-complete");
 
 if(confirmButton && !confirmButton.classList.contains("hidden")){
-confirmButton.disabled = !(hasSeal && formComplete);
+confirmButton.disabled = !canConfirm;
 }
 }
 
@@ -3813,6 +3885,7 @@ expectedReturnTime: parseDateTimeLocal(document.getElementById("expectedReturnTi
 allowConcurrent:concurrentBorrowMode,
 pendingId:currentPendingIndex
 };
+document.getElementById("borrowConfirmConcurrentNote").classList.toggle("hidden",!concurrentBorrowMode);
 document.getElementById("borrowConfirmExpectedReturnTime").textContent = document.getElementById("expectedReturnTime")?.value ? formatDate(parseDateTimeLocal(document.getElementById("expectedReturnTime")?.value)) : "-";
 document.getElementById("borrowConfirmSeal").textContent =
 seal;
@@ -3877,27 +3950,7 @@ confirmButton.textContent = "處理中...";
 
 try{
 
-const borrowRecordRef =
-await addDoc(collection(db,"sealRecords"),{
-
-seal:data.seal,
-borrower:data.borrower,
-department:data.department,
-projectNo:data.projectNo,
-formNo:data.formNo,
-purpose:data.purpose,
-expectedReturnTime: data.expectedReturnTime || null,
-borrowTime:new Date(),
-returnTime:null
-
-});
-
-await writeAuditLog({
-action:"borrow",
-category:"sealRecord",
-targetId:borrowRecordRef.id,
-targetLabel:`${data.seal} / ${data.borrower}`,
-after:{
+const loan = {
 seal:data.seal,
 borrower:data.borrower,
 department:data.department,
@@ -3905,61 +3958,58 @@ projectNo:data.projectNo,
 formNo:data.formNo,
 purpose:data.purpose,
 expectedReturnTime:data.expectedReturnTime || null,
-status:"借出中"
-}
-});
+borrowTime:new Date(),
+returnTime:null
+};
+const audit = {
+action:"borrow",
+category:"sealRecord",
+targetLabel:`${loan.seal} / ${loan.borrower}`,
+after:{...loan,status:"借出中"}
+};
 
 if(data.pendingId){
-
-const pendingItem =
-pendingRecords.find(
-x => x.id === data.pendingId
-);
-
-if(pendingItem){
-
-await updateDoc(
-doc(
-db,
-"pendingRecords",
-pendingItem.id
-),
-{
-formNo:data.formNo,
-status:"已借出"
-}
-);
-
-await writeAuditLog({
-action:"update",
-category:"pendingRecord",
-targetId:pendingItem.id,
-targetLabel:data.formNo,
-before:pendingItem,
-after:{
-...pendingItem,
-formNo:data.formNo,
-status:"已借出"
-}
+const pendingRef = doc(db,"pendingRecords",data.pendingId);
+const loanRef = doc(collection(db,"sealRecords"));
+const loanAuditRef = doc(collection(db,"auditLogs"));
+const pendingAuditRef = doc(collection(db,"auditLogs"));
+const change = {formNo:loan.formNo,status:"已借出"};
+await runTransaction(db,async transaction=>{
+    const snapshot = await transaction.get(pendingRef);
+    const pending = snapshot.data();
+    if(!pending || ["已借出","已轉正式借用","已取消","已拒絕"].includes(pending.status)){
+        throw new Error("待借用案件已處理或不存在，請返回待借用清單確認。");
+    }
+    transaction.set(loanRef,loan);
+    transaction.update(pendingRef,change);
+    transaction.set(loanAuditRef,buildAuditLog({...audit,targetId:loanRef.id}));
+    transaction.set(pendingAuditRef,buildAuditLog({
+        action:"update",
+        category:"pendingRecord",
+        targetId:pendingRef.id,
+        targetLabel:loan.formNo,
+        before:pending,
+        after:{...pending,...change}
+    }));
 });
-
-await loadPendingRecords();
-
-currentPendingIndex = null;
-
+}else{
+const loanRef = await addDoc(collection(db,"sealRecords"),loan);
+await writeAuditLog({...audit,targetId:loanRef.id});
 }
 
-}
-
-document.getElementById("borrowConfirmOverlay").style.display =
-"none";
-
+document.getElementById("borrowConfirmOverlay").style.display = "none";
 pendingBorrowData = null;
-
-alert("借用成功");
-
-await loadRecords();
+const refreshes = [loadRecords()];
+if(data.pendingId) refreshes.push(loadPendingRecords());
+const results = await Promise.allSettled(refreshes);
 resetBorrowForm();
+const failed = results.find(result=>result.status === "rejected");
+if(failed){
+    console.error("更新借用資料失敗",failed.reason);
+    alert("借用已完成，請重新整理以更新清單。");
+}else{
+    alert("借用成功");
+}
 
 }catch(error){
 
@@ -5263,6 +5313,8 @@ window.googleLogin = googleLogin;
 
 async function logout(){
 
+closeMobileNavigation();
+
 sessionStorage.removeItem(
 "loginLogged"
 );
@@ -5292,6 +5344,8 @@ currentIsSystemAdmin = false;
 
 
 if(!user){
+
+closeMobileNavigation();
 
 document.getElementById("loginPage").style.display="flex";
 document.getElementById("systemArea").style.display="none";
