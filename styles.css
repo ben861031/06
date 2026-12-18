@@ -5270,6 +5270,19 @@ body.modal-open{
     gap:12px;
     margin-bottom:16px;
 }
+.capacity-actions{flex-wrap:nowrap;}
+.capacity-actions .btn{
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    flex:0 0 auto;
+    width:auto;
+    height:40px;
+    padding:0 12px;
+    border-radius:10px;
+    font-size:14px;
+    white-space:nowrap;
+}
 #capacityWeekLabel{font-size:17px;margin:0;color:#173854;}
 .capacity-stats{
     display:grid;
