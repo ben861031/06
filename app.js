@@ -5938,9 +5938,10 @@ function capacityBadge(day){
 }
 
 function capacityCaseName(item){
-    return item.kind === "pending"
-        ? [item.record.projectNo,item.record.borrower].filter(Boolean).join(" · ") || "待借用案件"
-        : item.record.borrower || "借用案件";
+    const projectNo = String(item.record.projectNo ?? "").trim();
+    const borrower = String(item.record.borrower ?? "").trim();
+    return [projectNo,borrower].filter(Boolean).join(" · ") ||
+        (item.kind === "pending" ? "待借用案件" : "借用案件");
 }
 
 function capacityTone(item){
